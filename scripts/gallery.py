@@ -10,6 +10,7 @@ import argparse
 import concurrent.futures
 import os
 import pathlib
+import sys
 
 from drive import ROOT, Pond
 
@@ -47,7 +48,7 @@ SCENES = {
     "settings": ("seven", ["wait 5000", "click {mid} {foot}", "wait 700"]),
     "keyboard": ("three", ["wait 5000", "key tab", "wait 400"]),
     "stop": ("sending", ["wait 5000", "key tab", "key tab", "key tab", "key tab", "wait 400"]),
-    "quitting": ("sending", ["wait 5000", "key cmd-q", "wait 600"]),
+    "quitting": ("sending", ["wait 5000", "key cmd-q" if sys.platform == "darwin" else "key ctrl-q", "wait 600"]),
 }
 
 

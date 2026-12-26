@@ -51,7 +51,8 @@ class Pond:
             env["POND_NAME"] = name
         if port:
             env["POND_PORT"] = str(port)
-        self.process = subprocess.Popen([str(exe)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        # Not every Python on Windows starts a program by a relative path with slashes.
+        self.process = subprocess.Popen([str(pathlib.Path(exe).resolve())], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                         stderr=None, env=env, encoding="utf-8")
         self.answers = queue.Queue()
         threading.Thread(target=self._listen, daemon=True).start()

@@ -14,11 +14,16 @@ import hashlib
 import os
 import pathlib
 import socket
+import subprocess
 import sys
 import tempfile
 import time
 
 from drive import ROOT, Pond
+
+
+# As `state` tells them.
+MIRA, SAM = "Mira’s-MacBook-Air", "Sam’s-MacBook-Pro"
 
 
 def free_port():
@@ -40,6 +45,18 @@ def tree(top):
     return found
 
 
+def stretch(path, size):
+    """Makes a file longer, with a hole that takes no room on this disk."""
+    if sys.platform != "win32":
+        os.truncate(path, size)
+        return
+    # Windows wants to be told that a file may have holes, and Python fills them when it truncates.
+    subprocess.run(["fsutil", "sparse", "setflag", str(path)], check=True, stdout=subprocess.DEVNULL)
+    with open(path, "r+b") as f:
+        f.seek(size - 1)
+        f.write(b"\0")
+
+
 def make_files(place):
     place.mkdir()
     film = place / "harbour.mov"
@@ -59,11 +76,11 @@ def make_files(place):
     for photo in photos:
         photo.write_bytes(os.urandom(2_000_000))
     long = place / "whole trip.mov"
-    with open(long, "wb") as f:
-        f.truncate(12_000_000_000)
+    long.touch()
+    stretch(long, 12_000_000_000)
     regatta = place / "regatta.mov"
     regatta.write_bytes(film.read_bytes())
-    os.truncate(regatta, 6_000_000_000)
+    stretch(regatta, 6_000_000_000)
     return film, folder, photos, long, regatta
 
 
@@ -128,18 +145,32 @@ def run(two, args, scratch, film, folder, photos, long, regatta):
     port = free_port()
 
     def open_mira():
-        two.ponds["mira"] = Pond(args.exe, home=scratch / "mira", name="Mira’s MacBook Air", mood="night", port=port)
+        two.ponds["mira"] = Pond(args.exe, home=scratch / "mira", name=MIRA.replace("-", " "), mood="night", port=port)
         return two.ponds["mira"]
 
     def open_sam():
-        two.ponds["sam"] = Pond(args.exe, home=scratch / "sam", name="Sam’s MacBook Pro", port=free_port())
+        two.ponds["sam"] = Pond(args.exe, home=scratch / "sam", name=SAM.replace("-", " "), port=free_port())
         return two.ponds["sam"]
 
+    def pads(pond):
+        found = (pad.rsplit("@", 1) for pad in pond.state()["pads"].split("|") if pad)
+        return {name: at.replace(",", " ") for name, at in found}
+
+    def see_each_other():
+        return SAM in pads(mira) and MIRA in pads(sam)
+
     def give(pond, *paths):
-        # With one other device, the whole pond is the target.
-        pond.send(f"file-drag 700 420 {'|'.join(map(str, paths))}")
-        pond.send("wait 250")
-        pond.send("file-drop 700 420")
+        # Onto the other one, and nobody else: there may be more Ponds on this network. When one of
+        # them comes, the pads make room, so it is aimed until it is right.
+        other = SAM if pond is mira else MIRA
+        for _ in range(20):
+            at = pads(pond)[other]
+            pond.send(f"file-drag {at} {'|'.join(map(str, paths))}")
+            pond.send("wait 250")
+            if pond.state()["aim"] == other:
+                pond.send(f"file-drop {at}")
+                return
+        sys.exit(f"wrong: a file can't be held over {other}")
 
     def press(pond, *keys):
         for key in keys:
@@ -147,7 +178,7 @@ def run(two, args, scratch, film, folder, photos, long, regatta):
 
     mira, sam = open_mira(), open_sam()
     miras, sams = scratch / "mira/received", scratch / "sam/received"
-    two.until("they see each other", lambda: mira.state()["peers"] == "1" == sam.state()["peers"])
+    two.until("they see each other", see_each_other)
     two.both(1200)
     two.shot("met")
 
@@ -208,11 +239,11 @@ def run(two, args, scratch, film, folder, photos, long, regatta):
     check(f"Sam’s Pond stopped by itself after {time.monotonic() - before:.1f} s", code == 0)
     sam.close()
     two.until("Mira hears of it, and Sam’s pad sinks",
-              lambda: mira.state()["transfers"] == "0" and mira.state()["peers"] == "0")
+              lambda: mira.state()["transfers"] == "0" and SAM not in pads(mira))
     two.shot("sam-left")
     check("nothing half-received is left", [path.name for path in miras.iterdir()] == [film.name])
     sam = open_sam()
-    two.until("Sam is back", lambda: mira.state()["peers"] == "1" == sam.state()["peers"])
+    two.until("Sam is back", see_each_other)
     give(sam, film)
     two.until("Mira is asked without words", lambda: mira.state()["asked"] == "1" and not mira.state()["words"])
     two.both(500)
