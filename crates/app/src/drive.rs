@@ -104,6 +104,8 @@ impl Driver {
                 );
             }
             "state" => {
+                // What the engine has said by now, however long ago the last frame was.
+                self.hear(cx);
                 let state = self.view.read_with(cx, |view, _| state(view));
                 println!("state: {state}");
             }
