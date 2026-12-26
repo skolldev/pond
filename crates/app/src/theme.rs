@@ -30,6 +30,15 @@ pub struct Theme {
 }
 
 pub fn mood(appearance: WindowAppearance) -> Mood {
+    // On Windows, GPUI can't be told to look otherwise than the system does.
+    #[cfg(all(windows, feature = "pictures"))]
+    if crate::driven() {
+        match std::env::var("POND_MOOD").as_deref() {
+            Ok("day") => return Mood::Day,
+            Ok("night") => return Mood::Night,
+            _ => {}
+        }
+    }
     match appearance {
         WindowAppearance::Light | WindowAppearance::VibrantLight => Mood::Day,
         WindowAppearance::Dark | WindowAppearance::VibrantDark => Mood::Night,

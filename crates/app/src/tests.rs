@@ -289,6 +289,46 @@ fn a_file_dropped_right_after_a_key_press_is_sent(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn who_gets_a_held_file_is_right_also_when_the_pads_make_room(cx: &mut TestAppContext) {
+    let mut bench = Bench::new(1, cx);
+    let position = point(px(30.), px(590.));
+    let paths = ExternalPaths(["/nowhere/harbour.mov".into()].into_iter().collect());
+    let held = FileDropEvent::Entered { position, paths };
+    bench.event(PlatformInput::FileDrop(held));
+    let target = |bench: &Bench| bench.see(|view| view.held.as_ref().unwrap().target);
+    assert_eq!(target(&bench), Some(id(0)), "the whole pond is the target");
+    bench.say(Event::Peer(Peer {
+        id: id(1),
+        name: "Peer 1".into(),
+        kind: DeviceKind::Desktop,
+        known: true,
+        always_accept: false,
+    }));
+    bench.wait(500);
+    // Seen red: the first pad still lifted, but letting go there asked who it is for.
+    assert_eq!(target(&bench), None);
+}
+
+/// Windows picks either files or folders in one dialog, and folders would win.
+#[gpui::test]
+fn a_click_on_somebody_picks_files_to_send(cx: &mut TestAppContext) {
+    let mut bench = Bench::new(1, cx);
+    let file = PathBuf::from("/nowhere/harbour.mov");
+    let to = bench.see(|view| view.pads[0].goal().spot);
+    bench.point(to.x, to.y);
+    bench.click();
+    let picked = file.clone();
+    bench.cx.simulate_path_prompt_response(|options| {
+        assert!(options.files && options.multiple);
+        // Seen red: a dialog that took nothing but folders.
+        assert_eq!(options.directories, !cfg!(windows));
+        Some(vec![picked])
+    });
+    bench.wait(100);
+    assert_eq!(bench.sent_to(), [(id(0), vec![file])]);
+}
+
+#[gpui::test]
 fn on_open_water_it_asks_who_gets_it(cx: &mut TestAppContext) {
     let mut bench = Bench::new(3, cx);
     bench.drop_file(30., 590.);

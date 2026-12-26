@@ -179,9 +179,23 @@ fn state(view: &PondView) -> String {
     let pond = &view.pond;
     let words = pond.transfers().iter().find_map(|t| t.words.clone());
     let peers = pond.peers().iter().filter(|peer| pond.reachable(peer.id));
+    // Who is there and where, for a script on a network with other Ponds.
+    let pads = view.pads.iter().filter(|pad| pond.reachable(pad.id));
+    let pads: Vec<_> = pads
+        .map(|pad| {
+            let spot = pad.goal().spot;
+            let name = pond.name(pad.id).replace(' ', "-");
+            format!("{name}@{:.0},{:.0}", spot.x, spot.y)
+        })
+        .collect();
+    // Who gets what is held now, if it is let go.
+    let aim = view.held.as_ref().and_then(|held| held.target);
+    let aim = aim.map(|id| pond.name(id).replace(' ', "-"));
     let arrived: u64 = pond.transfers().iter().map(|t| t.arrived).sum();
     [
         ("peers", peers.count().to_string()),
+        ("pads", pads.join("|")),
+        ("aim", aim.unwrap_or_default()),
         ("transfers", pond.transfers().len().to_string()),
         ("asked", pond.questions().count().to_string()),
         ("busy", pond.is_busy().to_string()),

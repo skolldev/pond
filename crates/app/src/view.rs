@@ -315,7 +315,8 @@ impl PondView {
 
     /// The window goes, and Pond stays: whatever moved is where it belongs at once.
     pub fn closed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.keep_bounds(window.bounds());
+        // Not those of a window that fills the screen, or that is minimized.
+        self.keep_bounds(window.window_bounds().get_bounds());
         self.window = None;
         self.surface.release(window);
         for pad in self.pads.iter_mut().chain(&mut self.mine) {
@@ -397,6 +398,7 @@ impl PondView {
     fn came(&mut self, id: PeerId, cx: &mut Context<Self>) {
         if let Some(pad) = self.pads.iter_mut().find(|pad| pad.id == id) {
             pad.rise();
+            self.aim();
         } else {
             let look = Look::of(&id.0);
             // Its place is worked out with everybody else's, right after.
@@ -672,7 +674,9 @@ impl PondView {
         };
         let picked = cx.prompt_for_paths(PathPromptOptions {
             files: true,
-            directories: true,
+            // Windows picks either files or folders in one dialog, and folders would win. They can
+            // still be dragged in or pasted.
+            directories: !cfg!(windows),
             multiple: true,
             prompt: Some(prompt.into()),
         });

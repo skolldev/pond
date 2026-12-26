@@ -229,14 +229,15 @@ fn open(
     cx: &mut App,
 ) -> gpui::Task<gpui::Result<WindowHandle<PondView>>> {
     // Where it was the last time, if that is still on a screen.
-    let on_screen = |bounds: &Bounds<Pixels>| {
+    let screen_of = |bounds: &Bounds<Pixels>| {
         let title = point(bounds.center().x, bounds.top() + px(10.));
-        cx.displays()
-            .iter()
-            .any(|display| display.bounds().contains(&title))
+        let displays = cx.displays();
+        let display = displays.iter().find(|it| it.bounds().contains(&title));
+        display.map(|display| display.id())
     };
+    let screen = bounds.as_ref().and_then(screen_of);
     let bounds = bounds
-        .filter(on_screen)
+        .filter(|_| screen.is_some())
         .unwrap_or_else(|| Bounds::centered(None, size(px(USUAL.0), px(USUAL.1)), cx));
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
@@ -245,6 +246,8 @@ fn open(
             appears_transparent: true,
             traffic_light_position: Some(point(px(16.), px(16.))),
         }),
+        // Without it, Windows opens every window on the main screen.
+        display_id: screen.filter(|_| cfg!(windows)),
         window_min_size: Some(size(px(LEAST.0), px(LEAST.1))),
         focus: !unasked(),
         show: !driven(),

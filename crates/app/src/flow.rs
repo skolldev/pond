@@ -67,6 +67,15 @@ impl PondView {
             }
         }
         self.make_way_for_all();
+        self.aim();
+    }
+
+    /// Whoever would get what is held now, for others may have come under it.
+    pub fn aim(&mut self) {
+        let targets = self.targets();
+        if let Some(held) = &mut self.held {
+            held.target = layout::target(held.at, &targets);
+        }
     }
 
     /// The window has another size or another light: everything is where it belongs in it at once.
