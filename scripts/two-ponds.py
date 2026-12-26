@@ -280,7 +280,9 @@ def run(two, args, scratch, film, folder, photos, long, regatta):
             check(f"Sam is told of {told / 1e9:.2f} GB, and Mira has {there / 1e9:.2f}", told <= there)
         two.both(150)
     two.shot("afresh")
-    two.until("the regatta is there", lambda: mira.state()["received"] == "1" and sam.state()["transfers"] == "0")
+    # Six gigabytes take a slow disk a while.
+    two.until("the regatta is there",
+              lambda: mira.state()["received"] == "1" and sam.state()["transfers"] == "0", seconds=90)
     check("it is the same, byte for byte", tree(regatta) == tree(miras / regatta.name))
     check("and nothing half-received is left", not list(miras.glob(".pond-*")))
     for name in list(two.ponds):
