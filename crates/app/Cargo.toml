@@ -1,0 +1,33 @@
+[package]
+name = "pond-app"
+description = "The Pond window."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "pond"
+path = "src/main.rs"
+
+[features]
+# Pictures of the window for scripts. Never in a build that ships.
+pictures = ["gpui/test-support", "gpui_platform/test-support"]
+
+[dependencies]
+pond-core = { path = "../core" }
+pond-water = { path = "../water" }
+gpui = "=0.3.0"
+gpui_platform = { version = "=0.3.0", features = ["font-kit"] }
+async-channel = "2.5"
+getrandom = "0.3"
+image = { version = "0.25", default-features = false }
+unicode-segmentation = "1"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSObject", "NSProcessInfo", "NSString"] }
+
+[dev-dependencies]
+gpui = { version = "=0.3.0", features = ["test-support"] }
+tempfile = "3"

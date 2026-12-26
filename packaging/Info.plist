@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleDisplayName</key>
+	<string>Pond</string>
+	<key>CFBundleExecutable</key>
+	<string>pond</string>
+	<key>CFBundleIconFile</key>
+	<string>Pond</string>
+	<key>CFBundleIdentifier</key>
+	<string>app.pond.Pond</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>Pond</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>@VERSION@</string>
+	<key>CFBundleVersion</key>
+	<string>@VERSION@</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.utilities</string>
+	<!-- What GPUI compiles its shaders for. bundle.sh builds for the same. -->
+	<key>LSMinimumSystemVersion</key>
+	<string>@MINIMUM@</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSSupportsAutomaticGraphicsSwitching</key>
+	<true/>
+	<!-- What macOS asks before Pond may see the others, and what it looks for. -->
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Pond finds the other computers on your network that have it open, and hands files to them. Nothing leaves your network.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_pond._tcp</string>
+	</array>
+	<!-- What macOS asks before files are read from, or saved to, these places. -->
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>Pond saves files that you accept to Downloads, unless you choose another folder.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>Pond reads files that you send from here, and saves here if you choose to.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>Pond reads files that you send from here, and saves here if you choose to.</string>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>Pond reads files that you send from here, and saves here if you choose to.</string>
+	<key>NSNetworkVolumesUsageDescription</key>
+	<string>Pond reads files that you send from here, and saves here if you choose to.</string>
+</dict>
+</plist>

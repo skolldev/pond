@@ -1,0 +1,25 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100.0"
+publish = false
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+
+# The water is simulated and shaded on the CPU, so it is optimised even in debug builds.
+[profile.dev.package.pond-water]
+opt-level = 3
+
+# Every byte of a file goes through these.
+[profile.dev.package.blake3]
+opt-level = 3
+[profile.dev.package.snow]
+opt-level = 3
+[profile.dev.package.ring]
+opt-level = 3

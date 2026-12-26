@@ -1,0 +1,88 @@
+name: CI
+
+# Every push is checked, and packed into an app that can be downloaded from the run. A tag such as
+# v0.2.0 also puts that app in a draft release, which someone looks at and publishes by hand.
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+
+jobs:
+  check:
+    name: fmt, clippy, test
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install toolchain from rust-toolchain.toml
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: fmt
+        run: cargo fmt --all --check
+      - name: clippy
+        run: |
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+          cargo clippy --workspace --all-targets --locked --features pond-app/pictures -- -D warnings
+      - name: test
+        run: cargo test --workspace --locked --no-fail-fast
+
+  # There is no Rust cache on purpose: what ships is built from the sources and the lockfile alone.
+  app:
+    name: Pond.app
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - name: The tag is the version in Cargo.toml
+        if: ${{ github.ref_type == 'tag' }}
+        run: |
+          version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)"
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but Cargo.toml has version $version"
+            exit 1
+          fi
+      - name: Install toolchain from rust-toolchain.toml
+        run: rustup toolchain install
+      - name: Build Pond.app
+        run: scripts/bundle.sh
+      # ditto keeps the signature and the rights of the files.
+      - name: Zip it
+        run: |
+          version="$(plutil -extract CFBundleShortVersionString raw dist/Pond.app/Contents/Info.plist)"
+          ditto -c -k --keepParent dist/Pond.app "dist/Pond-$version-macos-arm64.zip"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Pond
+          path: dist/*.zip
+          if-no-files-found: error
+
+  # The only job that can write to the repository. It runs no code from it.
+  release:
+    name: draft release
+    if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+    needs: [check, app]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          (cd dist && sha256sum Pond-* > SHA256SUMS && cat SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --generate-notes \
+            --title "Pond ${GITHUB_REF_NAME#v}" dist/*

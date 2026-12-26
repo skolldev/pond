@@ -1,0 +1,10 @@
+[package]
+name = "pond-water"
+description = "The surface of the pond: a height field that waves run across, and the light on it."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dev-dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }
