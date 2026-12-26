@@ -341,8 +341,13 @@ impl Pond {
             match call {
                 Ok((tcp, from)) => {
                     let pond = self.clone();
+                    // Before its thread starts, or a crowd wouldn't stand in the order it came.
+                    let Some(caller) = Caller::enter(self, &tcp) else {
+                        continue;
+                    };
                     // Without a thread to spare, the caller tries again.
-                    let _ = thread::Builder::new().spawn(move || pond.answer_call(tcp, from));
+                    let _ =
+                        thread::Builder::new().spawn(move || pond.answer_call(tcp, from, caller));
                 }
                 // Out of descriptors, most likely. Some come back when transfers end.
                 Err(_) => thread::sleep(Duration::from_millis(100)),
@@ -350,10 +355,7 @@ impl Pond {
         }
     }
 
-    fn answer_call(self: &Arc<Self>, tcp: TcpStream, from: SocketAddr) {
-        let Some(caller) = Caller::enter(self, &tcp) else {
-            return;
-        };
+    fn answer_call(self: &Arc<Self>, tcp: TcpStream, from: SocketAddr, caller: Caller) {
         let by = Instant::now() + self.tuning.handshake;
         let Ok(mut channel) = channel::answer(tcp, &self.key, by) else {
             return;

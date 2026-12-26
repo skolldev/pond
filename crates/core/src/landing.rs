@@ -373,7 +373,14 @@ fn rename_onto_ours(from: &Path, to: &Path, folder: bool) -> io::Result<()> {
         #[cfg(windows)]
         fs::remove_dir(to)?;
     } else {
-        File::create_new(to)?;
+        File::create_new(to).map_err(|error| {
+            // Windows says so of a folder that has the name.
+            if error.kind() == ErrorKind::PermissionDenied && to.is_dir() {
+                ErrorKind::AlreadyExists.into()
+            } else {
+                error
+            }
+        })?;
     }
     fs::rename(from, to).inspect_err(|_| {
         let _ = if folder {

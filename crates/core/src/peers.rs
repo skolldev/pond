@@ -580,6 +580,10 @@ fn resolved(address: &str) -> Vec<SocketAddr> {
         .strip_prefix('[')
         .and_then(|rest| rest.strip_suffix(']'))
         .unwrap_or(address);
+    // To Windows, no name is this computer.
+    if bare.is_empty() {
+        return Vec::new();
+    }
     let is_v6 = bare.matches(':').count() > 1;
     if (!is_v6 || address.contains("]:"))
         && let Some((_, port)) = address.rsplit_once(':')
@@ -640,7 +644,16 @@ mod tests {
         assert_eq!(ports[0], "10.0.0.7:47800");
         assert_eq!(one("fe80::1")[0], "[fe80::1]:47800");
         assert_eq!(one("[fe80::1]")[0], "[fe80::1]:47800");
-        for nonsense in ["", ":", "10.0.0.7:port", "10.0.0.7:99999", "[", "::::"] {
+        for nonsense in [
+            "",
+            " ",
+            "[]",
+            ":",
+            "10.0.0.7:port",
+            "10.0.0.7:99999",
+            "[",
+            "::::",
+        ] {
             assert_eq!(one(nonsense), [""; 0], "{nonsense:?}");
         }
     }

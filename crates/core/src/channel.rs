@@ -228,6 +228,9 @@ fn read_by(mut tcp: &TcpStream, into: &mut [u8], by: Instant) -> Result<usize> {
 pub fn hang_up(tcp: &TcpStream) {
     let _ = tcp.shutdown(Shutdown::Write);
     let _ = tcp.shutdown(Shutdown::Read);
+    // Elsewhere that wakes whoever waits for the connection.
+    #[cfg(windows)]
+    crate::on_windows::stop_waiting(tcp);
 }
 
 /// The half that listens.
@@ -510,5 +513,39 @@ impl Line {
         self.changed.notify_all();
         self.cut();
         is_heard
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::net::TcpListener;
+    use std::sync::mpsc;
+
+    /// Seen red on Windows: both waited for ever, and so did a transfer whose network was gone.
+    #[test]
+    fn hanging_up_wakes_whoever_reads_or_writes() {
+        type Wait = fn(TcpStream);
+        let read: Wait = |mut tcp| {
+            let _ = tcp.read(&mut [0; 9]);
+        };
+        // Nobody takes these bytes, so that it is stuck once all buffers are full.
+        let write: Wait = |mut tcp| while tcp.write_all(&[0; 1 << 16]).is_ok() {};
+        for (what, wait) in [("read", read), ("write", write)] {
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let tcp = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+            let _other = listener.accept().unwrap();
+            let waiting = tcp.try_clone().unwrap();
+            let (done, is_done) = mpsc::channel();
+            thread::spawn(move || {
+                wait(waiting);
+                let _ = done.send(());
+            });
+            thread::sleep(Duration::from_millis(400));
+            assert!(is_done.try_recv().is_err(), "{what} didn't wait");
+            hang_up(&tcp);
+            let woken = is_done.recv_timeout(Duration::from_secs(3));
+            assert!(woken.is_ok(), "{what} still waits");
+        }
     }
 }

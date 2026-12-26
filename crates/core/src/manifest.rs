@@ -210,7 +210,9 @@ impl Load {
                     return Err(Failure::Other("Stopped".into()));
                 }
                 let path = item.path();
-                let metadata = item.metadata().map_err(|_| Failure::CantRead {
+                // Asked of the file itself. On Windows a listing knows sizes and dates that may be
+                // out of date.
+                let metadata = fs::symlink_metadata(&path).map_err(|_| Failure::CantRead {
                     name: shown_name(&path),
                 })?;
                 let name = item.file_name();
@@ -631,6 +633,19 @@ mod tests {
         assert_eq!(Modified(-2, 500_000_000).time(), Some(time));
         let _ = Modified(i64::MIN, 999_999_999).time();
         let _ = Modified(i64::MAX, 999_999_999).time();
+    }
+
+    #[test]
+    fn a_file_is_measured_as_it_is_now() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = |path: &str| dir.path().join(path);
+        fs::create_dir(at("sent")).unwrap();
+        fs::write(at("film"), "").unwrap();
+        fs::hard_link(at("film"), at("sent/film")).unwrap();
+        // Seen red: Windows doesn't tell the other folder of this until somebody opens the file.
+        fs::write(at("film"), "twelve bytes").unwrap();
+        let load = Load::measure(&[at("sent")], || false).unwrap();
+        assert_eq!(load.manifest.total, 12);
     }
 
     #[cfg(unix)]

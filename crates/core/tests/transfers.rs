@@ -24,15 +24,18 @@ fn files_and_folders_arrive_as_they_were() {
     fs::create_dir_all(trip.join("empty/inside empty")).unwrap();
     a.file("Trip/.hidden", "h");
     a.file("Trip/nothing", "");
-    a.file("Trip/ leading and trailing ", "x");
-    a.file("Trip/back\\slash: colon", "y");
+    // Windows itself can't hold these. What it makes of such a name is tested in `names.rs`.
+    if cfg!(windows) {
+        a.file("Trip/ leading", "x");
+        a.file("Trip/semi; colon", "y");
+    } else {
+        a.file("Trip/ leading and trailing ", "x");
+        a.file("Trip/back\\slash: colon", "y");
+    }
     let script = a.file("run.sh", "#!/bin/sh\n");
     let old = SystemTime::UNIX_EPOCH + Duration::from_millis(981_173_106_500);
-    fs::File::open(&script).unwrap().set_modified(old).unwrap();
-    fs::File::open(trip.join("empty"))
-        .unwrap()
-        .set_modified(old)
-        .unwrap();
+    to_date(&script).set_modified(old).unwrap();
+    to_date(&trip.join("empty")).set_modified(old).unwrap();
     make_executable(&script);
 
     let id = a.send(b.me.id, &[trip.clone(), script.clone()]);
@@ -401,6 +404,22 @@ fn an_address_that_worked_is_tried_again_after_a_restart() {
 fn make_executable(path: &Path) {
     use std::os::unix::fs::PermissionsExt;
     fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+/// A file or folder, opened so that its date can be set.
+#[cfg(not(windows))]
+fn to_date(path: &Path) -> fs::File {
+    fs::File::open(path).unwrap()
+}
+
+#[cfg(windows)]
+fn to_date(path: &Path) -> fs::File {
+    use std::os::windows::fs::OpenOptionsExt;
+    const WRITE_ATTRIBUTES: u32 = 0x100;
+    const BACKUP_SEMANTICS: u32 = 0x0200_0000;
+    let mut options = fs::File::options();
+    options.access_mode(WRITE_ATTRIBUTES);
+    options.custom_flags(BACKUP_SEMANTICS).open(path).unwrap()
 }
 
 #[cfg(unix)]

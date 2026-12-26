@@ -238,7 +238,9 @@ mod tests {
             assert_eq!(landing(raw), None, "{raw:?}");
         }
         assert_eq!(landing(&"n".repeat(LONGEST_ON_WIRE + 1)), None);
-        assert_eq!(landing("..."), Some("...".into()));
+        // Windows takes dots off the end of a name.
+        let dots = if cfg!(windows) { ".._" } else { "..." };
+        assert_eq!(landing("..."), Some(dots.into()));
         assert_eq!(landing(".git"), Some(".git".into()));
     }
 

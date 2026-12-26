@@ -2,9 +2,10 @@
 
 use std::fs::{File, OpenOptions};
 use std::io;
+use std::net::TcpStream;
 use std::os::windows::ffi::OsStrExt;
 use std::os::windows::fs::OpenOptionsExt;
-use std::os::windows::io::AsRawHandle;
+use std::os::windows::io::{AsRawHandle, AsRawSocket};
 use std::path::Path;
 use std::thread;
 use std::time::Duration;
@@ -25,6 +26,7 @@ use windows_sys::Win32::Storage::FileSystem::{
     FILE_READ_ATTRIBUTES, FILE_WRITE_ATTRIBUTES, GetDiskFreeSpaceExW, GetFileInformationByHandle,
     MoveFileExW, SetFileAttributesW,
 };
+use windows_sys::Win32::System::IO::CancelIoEx;
 use windows_sys::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
 use windows_sys::Win32::System::SystemInformation::{
     ComputerNamePhysicalDnsHostname, GetComputerNameExW,
@@ -141,6 +143,13 @@ fn is_held(error: &io::Error) -> bool {
     ];
     let code = error.raw_os_error().map(|code| code as u32);
     code.is_some_and(|code| held.contains(&code))
+}
+
+/// Wakes every thread that reads from or writes to a connection which was shut down. Windows only
+/// fails what they try after that, and would leave them waiting for a network that is gone.
+pub fn stop_waiting(tcp: &TcpStream) {
+    // SAFETY: the socket is open, and without an `OVERLAPPED` all that is under way is meant.
+    unsafe { CancelIoEx(tcp.as_raw_socket() as _, std::ptr::null()) };
 }
 
 /// Marks a file as one that came from somewhere else, so that Windows checks it before it is run.

@@ -474,9 +474,13 @@ fn a_file_that_goes_away_before_the_answer_fails_on_both_sides() {
 fn no_room_is_said_before_anything_moves() {
     let (mut a, mut b) = pair();
     let path = a.file("huge", "");
-    let size = 1 << 50;
+    // NTFS holds no file of 16 TiB or more.
+    let size = if cfg!(windows) { 15 << 40 } else { 1 << 50 };
     // Takes no room here: it is one big hole.
-    fs::File::create(&path).unwrap().set_len(size).unwrap();
+    let file = fs::File::create(&path).unwrap();
+    #[cfg(windows)]
+    may_have_holes(&file);
+    file.set_len(size).unwrap();
     let id = a.send(b.me.id, &[path]);
     assert_eq!(b.wait_offer().contents.bytes, size);
     b.answer(id, Answer::Accept);
@@ -487,6 +491,29 @@ fn no_room_is_said_before_anything_moves() {
         assert!(needed == size && free < size && free > 0);
     }
     b.assert_tidy();
+}
+
+/// Without this, Windows sets the room aside at once.
+#[cfg(windows)]
+fn may_have_holes(file: &fs::File) {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::System::IO::DeviceIoControl;
+    use windows_sys::Win32::System::Ioctl::FSCTL_SET_SPARSE;
+    let (none, mut written) = (std::ptr::null_mut(), 0);
+    // SAFETY: the file is open, and this takes and gives nothing but the number of bytes given.
+    let is_done = unsafe {
+        DeviceIoControl(
+            file.as_raw_handle(),
+            FSCTL_SET_SPARSE,
+            none,
+            0,
+            none,
+            0,
+            &raw mut written,
+            none.cast(),
+        )
+    };
+    assert_ne!(is_done, 0, "{}", std::io::Error::last_os_error());
 }
 
 #[test]
@@ -604,7 +631,9 @@ fn a_device_that_vanishes_is_gone_soon_and_can_come_back() {
     drop(come(&mut a));
     let started = Instant::now();
     a.wait_gone(someone.id);
-    assert!(started.elapsed() < Duration::from_secs(9));
+    // Windows calls a closed port three times before it says so, and each greeting waits for that.
+    let most = Duration::from_secs(if cfg!(windows) { 12 } else { 9 });
+    assert!(started.elapsed() < most, "{:?}", started.elapsed());
     come(&mut a);
 }
 
