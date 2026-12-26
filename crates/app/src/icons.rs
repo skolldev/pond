@@ -42,6 +42,9 @@ icons! {
     Close = "close",
     Reveal = "reveal",
     Copy = "copy",
+    Minimize = "minimize",
+    Maximize = "maximize",
+    Restore = "restore",
 }
 
 pub fn icon(icon: Icon, size: Pixels, color: Hsla) -> Svg {

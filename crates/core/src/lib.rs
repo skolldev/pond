@@ -20,6 +20,9 @@ mod landing;
 mod manifest;
 mod many;
 mod names;
+#[cfg(windows)]
+#[path = "windows.rs"]
+mod on_windows;
 mod outflow;
 mod pace;
 mod peers;

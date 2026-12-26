@@ -21,10 +21,11 @@ The system's own face. Names are 14 px semibold, details 12 px regular, the one 
 
 ## Composition
 
-- Default window 860 × 600, smallest 520 × 440. The title bar is transparent and the water runs under it.
+- Default window 860 × 600, smallest 520 × 440. The title bar is transparent and the water runs under it. On Windows, Pond draws the three buttons itself, in ink on the water, as big and in the same place as everywhere else there.
 - **You** are at the shore: your own pad, half resting on the bottom edge, in the centre. Your name is on it. Clicking it opens the few settings there are: name, where files go, sound, who is trusted, and connecting by address. Whoever points at it reads that it is you, and what a click does.
 - **Others** float in the upper two thirds. A device's place comes from its identity, so it is in the same place tomorrow, and pads keep clear of each other, of the edges and of you. When somebody comes or goes, the others make room without jumping.
-- **Received files** come to rest along the shore beside you, on the side where they came down, newest nearest. When that side is full they go to the other, and the oldest goes. Click opens, and a small button shows it in Finder.
+- **Closing the window** leaves Pond in the Dock on a Mac. On Windows nothing would show that it is still there, so closing is quitting, and asks first if a file is on its way.
+- **Received files** come to rest along the shore beside you, on the side where they came down, newest nearest. When that side is full they go to the other, and the oldest goes. Click opens, and a small button shows it in Finder or File Explorer.
 - **What goes on with somebody is written on their pad**, under the name, where it never moves: that they are asking, how much has arrived, that they have it. A pad that is pointed at says there that a click sends a file. Small pads say it in fewer words. The notch of a leaf ends before its middle, and the words keep away from it.
 - **How it works** is one line on the water over your own pad, "Drop a file on somebody, or click them to choose one", until this computer has sent something for the first time. After a crossing it stays away until the landing and its rings have gone by. While a file is held over nobody, "Hold it over somebody" stands there. Where the pads leave no room for the line, only they tell.
 - **What stops a file** is on a small slip beside its sheet, which comes when the sheet is pointed at or has the keyboard. There is one at a time. It lies over all that floats, on the side where it hides fewer sheets, and what is under it feels no pointer. It goes along with its sheet, but holds still as soon as the pointer sets out for it: nobody has to chase a button.

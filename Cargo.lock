@@ -3953,6 +3953,7 @@ name = "pond-app"
 version = "0.1.0"
 dependencies = [
  "async-channel",
+ "embed-resource",
  "getrandom 0.3.4",
  "gpui",
  "gpui_platform",
@@ -3963,6 +3964,7 @@ dependencies = [
  "pond-water",
  "tempfile",
  "unicode-segmentation",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3981,6 +3983,8 @@ dependencies = [
  "socket2",
  "tempfile",
  "unicode-normalization",
+ "windows 0.62.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

@@ -701,7 +701,7 @@ impl PondView {
         if paths.is_empty() {
             self.say(
                 "There are no files to paste".into(),
-                "Copy some in Finder first.".into(),
+                format!("Copy some in {} first.", words::FILES),
                 None,
             );
             cx.notify();
@@ -796,7 +796,7 @@ impl PondView {
         cx.notify();
     }
 
-    /// Opens the page of System Settings that lets Pond through.
+    /// Opens the page of the system’s settings that lets Pond through.
     pub fn open_remedy(&self, cx: &App) {
         let page = self.pond.trouble.as_ref().and_then(words::remedy);
         if let Some(page) = page.filter(|_| !crate::driven()) {

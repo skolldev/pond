@@ -313,8 +313,8 @@ fn can_read(path: &Path) -> bool {
 }
 
 #[cfg(not(unix))]
-fn can_read(_: &Path) -> bool {
-    true
+fn can_read(path: &Path) -> bool {
+    std::fs::File::open(path).is_ok()
 }
 
 /// An offer that no honest sender would make.

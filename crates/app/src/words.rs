@@ -275,6 +275,10 @@ pub fn trouble(trouble: &Trouble) -> Option<(&'static str, &'static str)> {
             "Others can’t reach this computer",
             "Its firewall is in the way. Allow Pond under Network,\u{a0}Firewall.",
         ),
+        Trouble::Walled if cfg!(windows) => (
+            "Others can’t reach this computer",
+            "Windows Firewall is in the way. Choose Allow an app through firewall, and tick\u{a0}Pond.",
+        ),
         Trouble::Walled => (
             "Others can’t reach this computer",
             "Its firewall is in the way. Let Pond through in the firewall’s settings.",
@@ -282,8 +286,27 @@ pub fn trouble(trouble: &Trouble) -> Option<(&'static str, &'static str)> {
     })
 }
 
-/// The page of System Settings where that is done, if there is one.
+/// What the button is called that opens the page of [`remedy`].
+pub const REMEDY: &str = if cfg!(windows) {
+    "Open Windows Security"
+} else {
+    "Open System Settings"
+};
+
+/// Where files are copied from.
+pub const FILES: &str = if cfg!(target_os = "macos") {
+    "Finder"
+} else if cfg!(windows) {
+    "File Explorer"
+} else {
+    "your files"
+};
+
+/// The page of the system's settings where that is done, if there is one.
 pub fn remedy(trouble: &Trouble) -> Option<&'static str> {
+    if cfg!(windows) {
+        return (*trouble == Trouble::Walled).then_some("windowsdefender://network/");
+    }
     if !cfg!(target_os = "macos") {
         return None;
     }

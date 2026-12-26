@@ -581,6 +581,10 @@ impl Pond {
     /// treats a call to its own address on the network like one from outside. It may let the call
     /// through and only keep it from us, so nothing less than a handshake will do.
     fn can_be_called(&self) -> bool {
+        #[cfg(windows)]
+        if crate::on_windows::lets_callers_in(self.port) == Some(false) {
+            return false;
+        }
         let mut addresses = discovery::addresses(self.port);
         addresses.retain(SocketAddr::is_ipv4);
         addresses.is_empty() || reach(&self.key, &addresses, Instant::now() + OWN, |_| true).is_ok()

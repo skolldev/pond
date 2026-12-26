@@ -588,7 +588,7 @@ impl PondView {
                     div().flex().child(
                         button(
                             "remedy",
-                            "Open System Settings",
+                            words::REMEDY,
                             Kind::Plain,
                             &self.handles.remedy,
                             8,

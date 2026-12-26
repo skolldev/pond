@@ -198,7 +198,7 @@ def run(two, args, scratch, film, folder, photos, long, regatta):
     press(mira, "tab", "tab", "tab", "enter")
     two.until("it is under way", lambda: int(mira.state()["arrived"]) > 500_000_000)
     two.shot("under-way")
-    press(sam, "cmd-q")
+    press(sam, "cmd-q" if sys.platform == "darwin" else "ctrl-q")
     sam.send("wait 500")
     two.shot("quit-asked")
     press(sam, "tab", "enter")

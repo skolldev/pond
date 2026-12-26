@@ -104,6 +104,32 @@ fn received_files_are_in_quarantine() {
     }
 }
 
+#[cfg(windows)]
+#[test]
+fn received_files_are_marked_and_keep_their_dates() {
+    let (a, mut b) = pair();
+    let tool = a.file("tools/sub/tool.exe", "x");
+    let sub = tool.parent().unwrap().to_path_buf();
+    let old = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000_000);
+    fs::File::options()
+        .write(true)
+        .open(&tool)
+        .unwrap()
+        .set_modified(old)
+        .unwrap();
+    let id = a.send(b.me.id, &[sub.parent().unwrap().to_path_buf()]);
+    b.wait_offer();
+    b.answer(id, Answer::Accept);
+    let there = arrived(b.wait_end(id)).remove(0);
+    let tool = there.join("sub/tool.exe");
+    let mark = fs::read_to_string(format!("{}:Zone.Identifier", tool.display())).unwrap();
+    assert!(mark.contains("ZoneId=3"), "{mark:?}");
+    let date = |path: &Path| fs::metadata(path).unwrap().modified().unwrap();
+    // Seen red: the mark written after the date, which it changes.
+    assert_eq!(date(&tool), old);
+    assert_eq!(date(&there.join("sub")), date(&sub));
+}
+
 #[test]
 fn nothing_is_ever_overwritten() {
     let (mut a, mut b) = pair();

@@ -28,4 +28,4 @@ Open Pond on two computers: each sees the other appear, with no setup. Drag a fi
 - Everything works from the keyboard and with a screen reader, and with less motion.
 - An idle window costs nothing: no frames drawn, no CPU used.
 
-macOS is the first platform. The code stays portable to Windows and Linux wherever that is free.
+macOS and Windows are the platforms. On each, Pond behaves as an app of that system does. The code stays portable to Linux wherever that is free.

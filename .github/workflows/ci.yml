@@ -16,9 +16,16 @@ env:
 
 jobs:
   check:
-    name: fmt, clippy, test
-    runs-on: macos-latest
+    name: fmt, clippy, test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v5
       - name: Install toolchain from rust-toolchain.toml
@@ -36,20 +43,12 @@ jobs:
         run: cargo test --workspace --locked --no-fail-fast
 
   # There is no Rust cache on purpose: what ships is built from the sources and the lockfile alone.
-  app:
+  mac:
     name: Pond.app
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
-      - name: The tag is the version in Cargo.toml
-        if: ${{ github.ref_type == 'tag' }}
-        run: |
-          version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)"
-          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
-            echo "::error::The tag is $GITHUB_REF_NAME, but Cargo.toml has version $version"
-            exit 1
-          fi
       - name: Install toolchain from rust-toolchain.toml
         run: rustup toolchain install
       - name: Build Pond.app
@@ -61,21 +60,53 @@ jobs:
           ditto -c -k --keepParent dist/Pond.app "dist/Pond-$version-macos-arm64.zip"
       - uses: actions/upload-artifact@v7
         with:
-          name: Pond
+          name: Pond for macOS
           path: dist/*.zip
           if-no-files-found: error
+
+  windows:
+    name: Pond.exe
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install toolchain from rust-toolchain.toml
+        run: rustup toolchain install
+      - name: Build Pond.exe
+        run: ./packaging/windows/package.ps1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Pond for Windows
+          path: dist/*.zip
+          if-no-files-found: error
+      # Not what ships: these can be used by a script, and take pictures.
+      - name: Build what tries it out
+        run: cargo build --release --locked -p pond-core -p pond-app --features pond-app/pictures
+      - name: Two Ponds hand each other files
+        env:
+          PYTHONUTF8: "1"
+        run: python scripts/two-ponds.py --exe target/release/pond.exe
+      - name: Open and close it, and ask the firewall
+        run: ./packaging/windows/check.ps1 -Cli target/release/pond-cli.exe
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() }}
+        with:
+          name: Pictures from Windows
+          path: shots
+          if-no-files-found: ignore
 
   # The only job that can write to the repository. It runs no code from it.
   release:
     name: draft release
     if: ${{ startsWith(github.ref, 'refs/tags/v') }}
-    needs: [check, app]
+    needs: [check, mac, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v8
         with:
+          pattern: Pond for *
           path: dist
           merge-multiple: true
       - name: Draft the release
@@ -83,6 +114,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          for file in dist/Pond-*.zip; do
+            case "$file" in
+              "dist/Pond-${GITHUB_REF_NAME#v}-"*) ;;
+              *) echo "::error::The tag is $GITHUB_REF_NAME, but there is $file"; exit 1 ;;
+            esac
+          done
           (cd dist && sha256sum Pond-* > SHA256SUMS && cat SHA256SUMS)
           gh release create "$GITHUB_REF_NAME" --draft --verify-tag --generate-notes \
             --title "Pond ${GITHUB_REF_NAME#v}" dist/*

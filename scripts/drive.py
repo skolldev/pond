@@ -52,7 +52,7 @@ class Pond:
         if port:
             env["POND_PORT"] = str(port)
         self.process = subprocess.Popen([str(exe)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                        stderr=None, env=env, text=True)
+                                        stderr=None, env=env, encoding="utf-8")
         self.answers = queue.Queue()
         threading.Thread(target=self._listen, daemon=True).start()
         self.send("size " + size.replace("x", " "))

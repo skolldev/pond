@@ -140,7 +140,20 @@ fn system_reduces_motion() -> bool {
     }
 }
 
-#[cfg(any(test, not(target_os = "macos")))]
+#[cfg(all(windows, not(test)))]
+fn system_reduces_motion() -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        SPI_GETCLIENTAREAANIMATION, SystemParametersInfoW,
+    };
+    let mut animates: i32 = 1;
+    // SAFETY: this parameter writes one `BOOL`, which `animates` is, and keeps no pointer to it.
+    let is_read = unsafe {
+        SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, (&raw mut animates).cast(), 0)
+    };
+    is_read != 0 && animates == 0
+}
+
+#[cfg(any(test, not(any(target_os = "macos", windows))))]
 fn system_reduces_motion() -> bool {
     false
 }

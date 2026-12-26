@@ -169,14 +169,21 @@ mod system {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
+mod system {
+    pub use crate::on_windows::{has_battery as is_laptop, name};
+
+    pub fn room_to_be_made(_: &std::path::Path) -> Option<u64> {
+        None
+    }
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
 mod system {
     use std::path::Path;
 
     pub fn name() -> Option<String> {
-        let name = std::env::var("COMPUTERNAME")
-            .or_else(|_| std::fs::read_to_string("/etc/hostname"))
-            .ok()?;
+        let name = std::fs::read_to_string("/etc/hostname").ok()?;
         Some(name.trim().into())
     }
 
@@ -215,11 +222,8 @@ pub fn disk(folder: &Path) -> Option<u64> {
     Some(folder.metadata().ok()?.dev())
 }
 
-/// It could be any, so all folders count as on one disk.
-#[cfg(not(unix))]
-pub fn disk(_: &Path) -> Option<u64> {
-    Some(0)
-}
+#[cfg(windows)]
+pub use crate::on_windows::disk;
 
 #[cfg(unix)]
 fn free_blocks(folder: &Path) -> Option<u64> {
@@ -240,10 +244,8 @@ fn free_blocks(folder: &Path) -> Option<u64> {
     Some((stats.f_bavail as u64).saturating_mul(stats.f_frsize as u64))
 }
 
-#[cfg(not(unix))]
-fn free_blocks(_: &Path) -> Option<u64> {
-    None
-}
+#[cfg(windows)]
+use crate::on_windows::free as free_blocks;
 
 #[cfg(test)]
 mod tests {

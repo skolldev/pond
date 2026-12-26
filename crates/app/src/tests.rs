@@ -9,9 +9,11 @@ use gpui::{
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, PlatformInput, TestAppContext, VisualTestContext,
     point, px, size,
 };
+#[cfg(any(target_os = "macos", windows))]
+use pond_core::api::Trouble;
 use pond_core::api::{
     Answer, Command, Contents, DeviceKind, Event, Failure, Link, Me, Outcome, Peer, PeerId,
-    TransferId, Trouble,
+    TransferId,
 };
 
 use crate::layout::Spot;
@@ -842,7 +844,7 @@ fn keys_still_work_after_a_file_was_stopped_with_them(cx: &mut TestAppContext) {
     bench.wait(3000);
     assert!(bench.see(|view| view.sheets.is_empty()));
     // Seen red: the focus on a button that isn't there any more, where no key is heard.
-    bench.key("cmd-,");
+    bench.key(crate::actions::main_key!(","));
     assert!(bench.see(|view| view.settings_open));
 }
 
@@ -1106,6 +1108,53 @@ fn what_keeps_the_others_away_can_be_changed_with_one_button(cx: &mut TestAppCon
         assert!(opened.starts_with("x-apple.systempreferences:"), "{opened}");
         assert!(opened.ends_with(page), "{opened}");
     }
+}
+
+#[cfg(windows)]
+#[gpui::test]
+fn the_firewall_can_be_opened_with_one_button(cx: &mut TestAppContext) {
+    let mut bench = Bench::new(0, cx);
+    bench.say(Event::Trouble(Trouble::Walled));
+    bench.wait(500);
+    let focus = bench.see(|view| view.handles.remedy.clone());
+    bench.cx.update(|window, cx| window.focus(&focus, cx));
+    bench.key("enter");
+    let opened = bench.cx.opened_url();
+    assert_eq!(opened.as_deref(), Some("windowsdefender://network/"));
+}
+
+#[cfg(windows)]
+#[gpui::test]
+fn the_buttons_of_the_window_are_in_its_corner_and_over_everything(cx: &mut TestAppContext) {
+    let mut bench = Bench::new(12, cx);
+    bench.cx.simulate_resize(size(px(520.), px(440.)));
+    bench.offer();
+    let mut right = px(520.);
+    for name in ["Close", "Maximize", "Minimize"] {
+        let bounds = bench.cx.debug_bounds(name).unwrap();
+        assert_eq!((bounds.right(), bounds.top()), (right, px(0.)), "{name}");
+        assert_eq!(bounds.size, size(px(46.), px(32.)), "{name}");
+        right = bounds.left();
+    }
+    let handle = bench.cx.debug_bounds("caption").unwrap();
+    assert_eq!(handle.size, size(px(520.), px(32.)));
+}
+
+/// Nothing would show that Pond is still there, so its window is all there is.
+#[cfg(not(target_os = "macos"))]
+#[gpui::test]
+fn closing_the_window_is_quitting_and_asks_like_it(cx: &mut TestAppContext) {
+    let mut bench = Bench::new(1, cx);
+    let view = bench.view.clone();
+    bench.cx.update(|_, cx| {
+        cx.on_action(move |_: &actions::Quit, cx| {
+            view.update(cx, |view, cx| view.quit(cx));
+        });
+    });
+    bench.drop_file(430., 200.);
+    bench.wait(300);
+    bench.key("ctrl-w");
+    assert!(bench.see(|view| view.wants_to_quit && view.window().is_some()));
 }
 
 #[gpui::test]

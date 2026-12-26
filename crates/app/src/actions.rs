@@ -55,10 +55,6 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new(main_key!("v"), Paste, None),
         KeyBinding::new(main_key!(","), OpenSettings, None),
         KeyBinding::new(main_key!("w"), CloseWindow, None),
-        KeyBinding::new(main_key!("0"), ShowWindow, None),
-        KeyBinding::new(main_key!("m"), Minimize, None),
-        KeyBinding::new(main_key!("h"), Hide, None),
-        KeyBinding::new(main_key!("alt-h"), HideOthers, None),
         KeyBinding::new(main_key!("q"), Quit, None),
         KeyBinding::new("escape", PutAway, POND),
         KeyBinding::new("tab", Next, POND),
@@ -67,6 +63,13 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("right", GoRight, OUTSIDE_TEXT),
         KeyBinding::new("up", GoUp, OUTSIDE_TEXT),
         KeyBinding::new("down", GoDown, OUTSIDE_TEXT),
+    ]);
+    #[cfg(target_os = "macos")]
+    cx.bind_keys([
+        KeyBinding::new("cmd-0", ShowWindow, None),
+        KeyBinding::new("cmd-m", Minimize, None),
+        KeyBinding::new("cmd-h", Hide, None),
+        KeyBinding::new("cmd-alt-h", HideOthers, None),
     ]);
     field::bind_keys(cx);
 }

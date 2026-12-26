@@ -150,7 +150,7 @@ impl Disk {
             many::all(small.len(), |index| {
                 let mut file = self.create(self.file + index as u32)?;
                 file.write_all(small[index])?;
-                finish_file(&file, self.entry(self.file + index as u32))?;
+                self.finish_file(&file, self.file + index as u32)?;
                 wrote(small[index].len() as u64);
                 Ok(())
             })
@@ -175,7 +175,7 @@ impl Disk {
             None => self.create(self.file)?,
         };
         if let Part::End(_) = part {
-            finish_file(&file, self.entry(self.file))?;
+            self.finish_file(&file, self.file)?;
             self.file += 1;
         } else {
             file.write_all(bytes)?;
@@ -214,7 +214,7 @@ impl Disk {
             if entry.folder {
                 let path = self.manifest.path(&self.staging, index as u32);
                 quarantine_path(&path);
-                if let (Ok(folder), Some(time)) = (File::open(&path), entry.modified.time()) {
+                if let (Ok(folder), Some(time)) = (folder_to_date(&path), entry.modified.time()) {
                     let _ = folder.set_modified(time);
                 }
             }
@@ -238,8 +238,31 @@ impl Disk {
 
     /// Takes away what never got its name.
     pub fn clear(&self) {
+        #[cfg(windows)]
+        let _ = crate::on_windows::patiently(|| fs::remove_dir_all(&self.staging));
+        #[cfg(not(windows))]
         let _ = fs::remove_dir_all(&self.staging);
     }
+
+    fn finish_file(&self, file: &File, number: u32) -> io::Result<()> {
+        // A second stream of the file is only reached by its path. It is written before the date is
+        // set, which it would change.
+        #[cfg(windows)]
+        crate::on_windows::mark(
+            &self
+                .manifest
+                .path(&self.staging, self.manifest.files[number as usize]),
+        );
+        finish_file(file, self.entry(number))
+    }
+}
+
+#[cfg(windows)]
+use crate::on_windows::folder_to_date;
+
+#[cfg(not(windows))]
+fn folder_to_date(path: &Path) -> io::Result<File> {
+    File::open(path)
 }
 
 /// The contents of the files that begin and end right here, up to the first that doesn't.
@@ -325,7 +348,10 @@ fn rename_exclusive(from: &Path, to: &Path) -> io::Result<()> {
     check(result as libc::c_int)
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+#[cfg(windows)]
+use crate::on_windows::rename_exclusive;
+
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 fn rename_exclusive(_: &Path, _: &Path) -> io::Result<()> {
     Err(ErrorKind::Unsupported.into())
 }
@@ -358,11 +384,21 @@ fn rename_onto_ours(from: &Path, to: &Path, folder: bool) -> io::Result<()> {
     })
 }
 
+/// For us only, and out of sight.
+#[cfg(unix)]
 fn make_private_dir(path: &Path) -> io::Result<()> {
     let mut builder = fs::DirBuilder::new();
-    #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
     builder.create(path)
+}
+
+/// Whoever may look into the folder may look into this one too, but doesn't see it.
+#[cfg(not(unix))]
+fn make_private_dir(path: &Path) -> io::Result<()> {
+    fs::create_dir(path)?;
+    #[cfg(windows)]
+    crate::on_windows::hide(path);
+    Ok(())
 }
 
 #[cfg(unix)]

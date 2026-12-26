@@ -11,6 +11,8 @@ mod actions;
 mod afloat;
 #[cfg(target_os = "macos")]
 mod awake;
+#[cfg(windows)]
+mod caption;
 mod cards;
 mod clock;
 mod crossing;
@@ -36,6 +38,8 @@ mod terminate;
 mod tests;
 mod theme;
 mod view;
+#[cfg(windows)]
+mod windows;
 mod words;
 
 use std::path::PathBuf;
@@ -54,6 +58,9 @@ use view::PondView;
 /// The smallest window that still holds twelve pads.
 const LEAST: (f32, f32) = (520., 440.);
 const USUAL: (f32, f32) = (860., 600.);
+/// Whether Pond goes on without a window. On a Mac the Dock still shows it then. Elsewhere nothing
+/// would, so closing the window is quitting.
+pub const STAYS: bool = cfg!(target_os = "macos");
 /// Longer than the engine ever takes to stop. It is there so that Pond can always be quit.
 const PATIENCE: Duration = Duration::from_secs(25);
 
@@ -107,7 +114,13 @@ fn engine() -> Result<Link, String> {
         port: port.and_then(|port| port.parse().ok()),
         discovery: true,
     })
-    .map_err(|error| words::no_start(&error, &home))
+    .map_err(|error| {
+        #[cfg(windows)]
+        if error.kind() == std::io::ErrorKind::AddrInUse && windows::show_the_other() {
+            std::process::exit(0);
+        }
+        words::no_start(&error, &home)
+    })
 }
 
 /// The view of whatever `link` leads to, or one that says why there is nothing.
@@ -159,6 +172,14 @@ fn start(view: &Entity<PondView>, cx: &mut App) {
                 show(&answered, cx);
             }
         });
+    }
+    #[cfg(windows)]
+    {
+        let mut awake = windows::Awake::default();
+        cx.observe(view, move |view, cx| {
+            awake.keep(view.read(cx).pond.is_busy());
+        })
+        .detach();
     }
     #[cfg(target_os = "macos")]
     {
@@ -238,8 +259,12 @@ fn open(
         view.update(cx, |view, cx| view.opened(window, cx));
         let closing = view.clone();
         window.on_window_should_close(cx, move |window, cx| {
-            closing.update(cx, |view, cx| view.closed(window, cx));
-            true
+            if STAYS {
+                closing.update(cx, |view, cx| view.closed(window, cx));
+            } else {
+                cx.defer(|cx| cx.dispatch_action(&Quit));
+            }
+            STAYS
         });
         view
     })

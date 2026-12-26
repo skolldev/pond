@@ -10,18 +10,28 @@ There is no account, no server and no cloud. Pond talks to nothing but the other
 
 ## Run it
 
-Download the zip from the latest release, if there is one, and put Pond in Applications. It isn't signed by a developer known to Apple, so macOS stops it the first time: allow it in System Settings, under Privacy & Security.
+Pond runs on Macs with Apple silicon and on 64-bit Windows 10 and 11, and hands files from one to the other.
 
-To build it yourself, you need a Mac with macOS 12 or newer, Xcode's command line tools, and Rust from [rustup.rs](https://rustup.rs). The right version of Rust installs itself.
+Download the zip for your system from the latest release, if there is one. Pond isn't signed by a developer known to Apple or Microsoft, so the system stops it the first time:
+
+- **On a Mac**, put it in Applications, open it, and then allow it in System Settings, under Privacy & Security.
+- **On Windows**, choose More info and then Run anyway.
+
+Open it on two computers on the same network. The first time, the system asks whether Pond may find devices on the network or accept connections. It needs both.
+
+If somebody doesn't appear, click your own pad: there you can connect to the address that their Pond shows.
+
+### Build it yourself
+
+You need Rust from [rustup.rs](https://rustup.rs), which installs the right version by itself. On a Mac you also need Xcode's command line tools, and on Windows the C++ build tools of Visual Studio.
 
 ```sh
-scripts/bundle.sh          # makes dist/Pond.app
-open dist/Pond.app
+scripts/bundle.sh                    # on a Mac: makes dist/Pond.app
 ```
 
-Open it on two computers on the same network. The first time, macOS asks whether Pond may find devices on the local network, and, if the firewall is on, whether it may accept connections. It needs both.
-
-If somebody doesn't appear, click your own pad: there you can connect to the address that their Pond shows. The app is signed only for the Mac that built it, so build it on each, or allow it by hand in System Settings, under Privacy & Security.
+```powershell
+.\packaging\windows\package.ps1      # on Windows: makes dist\Pond.exe
+```
 
 ## How it keeps files safe
 
@@ -58,6 +68,6 @@ cargo build --release -p pond-app --features pictures
 scripts/two-ponds.py
 ```
 
-To make a release, set the version in `Cargo.toml`, commit it, and push a tag with the same number, such as `v0.2.0`. CI tests it, builds `Pond.app` for Macs with Apple silicon, and puts it in a draft release for you to look at and publish.
+To make a release, set the version in `Cargo.toml`, commit it, and push a tag with the same number, such as `v0.2.0`. CI tests it, builds it for macOS and Windows, and puts both in a draft release for you to look at and publish.
 
 `POND_HOME`, `POND_FOLDER`, `POND_NAME` and `POND_PORT` keep a trial run apart from your own Pond.

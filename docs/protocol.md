@@ -86,7 +86,7 @@ If a file changes while it is sent, the transfer fails for that reason rather th
 - Nothing is ever overwritten: `photo.jpg` becomes `photo 2.jpg`. The check and the rename are one atomic step.
 - Path components that are empty, `.`, `..`, absolute, contain a separator or NUL, or are too long are refused, and the whole offer with them. Names that Windows can't hold are changed there. Names that would hide or disguise a file (control characters, bidirectional overrides, letters that can't be seen, rows of spaces or of anything that looks like them) are cleaned before they are shown or written. Names that are the same here, though they differed there, are numbered. That goes by full case folding, as on a Mac's disk, where `Straße` and `STRASSE` are one name.
 - Symbolic links are not followed or sent, and are never written through. Nothing says that they were left out, and an app bundle that needs them arrives without.
-- On macOS, received files get the quarantine attribute, as from any other source.
+- Received files are marked as coming from elsewhere, as a browser marks a download: with the quarantine attribute on macOS, and with `Zone.Identifier` on Windows.
 - Room on the disk is checked before accepting. What other transfers still have to write there doesn't count as free. Running out later fails cleanly.
 
 ## Limits against strangers

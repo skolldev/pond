@@ -9,7 +9,7 @@ use pond_core::api::DeviceKind;
 
 use crate::actions::{
     CloseWindow, GoDown, GoLeft, GoRight, GoUp, Minimize, Next, OpenSettings, Paste, Previous,
-    PutAway, SendFiles, Zoom,
+    PutAway, Quit, SendFiles, Zoom,
 };
 use crate::afloat::{LEADING, Pad, Rest, UNDER_ICON};
 use crate::cards::{Kind, button, on_pixel, tabular};
@@ -62,6 +62,10 @@ impl Render for PondView {
             .on_action(cx.listener(|this, _: &OpenSettings, _, cx| this.toggle_settings(cx)))
             .on_action(cx.listener(|this, _: &PutAway, window, cx| this.put_away(window, cx)))
             .on_action(cx.listener(|this, _: &CloseWindow, window, cx| {
+                if !crate::STAYS {
+                    cx.defer(|cx| cx.dispatch_action(&Quit));
+                    return;
+                }
                 this.closed(window, cx);
                 window.remove_window();
             }))
@@ -113,6 +117,11 @@ impl Render for PondView {
                 .absolute()
                 .inset_0(),
             )
+            .map(|pond| {
+                #[cfg(windows)]
+                let pond = pond.child(crate::caption::handle());
+                pond
+            })
             .children(self.render_welcome(&theme, cx))
             .children(self.render_hint())
             .children(pads)
@@ -124,6 +133,11 @@ impl Render for PondView {
             .children(self.render_slip(cx))
             .children(self.render_tags(&theme, cx))
             .child(self.render_cards(window, cx))
+            .map(|pond| {
+                #[cfg(windows)]
+                let pond = pond.child(crate::caption::buttons(&theme, window, cx));
+                pond
+            })
     }
 }
 
@@ -211,7 +225,7 @@ impl PondView {
                     welcome.child(
                         button(
                             "remedy",
-                            "Open System Settings",
+                            words::REMEDY,
                             Kind::Lotus,
                             &self.handles.remedy,
                             5,
@@ -628,7 +642,7 @@ fn is_on(pad: &Pad, click: &ClickEvent) -> bool {
 /// Takes the files that are let go anywhere over the window.
 ///
 /// Not with `on_drop`: GPUI holds nothing for hovered between a key press and the next move of the
-/// pointer, so a file that came from Finder after the user had typed something would be lost.
+/// pointer, so a file that came from a file manager after the user had typed something would be lost.
 fn catch_drops(view: WeakEntity<PondView>, window: &mut Window) {
     window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
         if phase != DispatchPhase::Capture || !cx.has_active_drag() {
@@ -880,6 +894,8 @@ fn reveal_button(
     let ring = theme.paper_ink;
     let label: SharedString = if cfg!(target_os = "macos") {
         "Show in Finder".into()
+    } else if cfg!(windows) {
+        "Show in File Explorer".into()
     } else {
         "Show in its folder".into()
     };

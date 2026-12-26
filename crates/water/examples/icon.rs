@@ -4,6 +4,9 @@
 //! `cargo run --release -p pond-water --example icon DIR.iconset`, and then `iconutil -c icns` makes
 //! one file of them. `scripts/bundle.sh` does both.
 //!
+//! `icon FILE.ico` makes the one for Windows, `crates/app/assets/pond.ico`, which is kept with the
+//! source. There the tile fills the icon, as is usual.
+//!
 //! Each size is drawn for itself. The small ones have a bigger pad and sheet and a thicker ring,
 //! because what is fine at 512 pixels is only noise at 32.
 
@@ -13,6 +16,8 @@ use pond_water::{Leaf, Look, Mood, Water};
 const SIDE: f32 = 1024.;
 const TILE: f32 = 412.;
 const CORNER: f32 = 222.;
+/// Makes the tile fill the icon.
+const FILLED: f32 = 1.22;
 /// 2 would be a plain circle in the corner.
 const BEND: f32 = 2.5;
 /// The leaf is drawn as if it were this wide in the window, which gives its veins their weight.
@@ -79,20 +84,51 @@ fn art(pixels: u32) -> Art {
 
 fn main() {
     let out = std::env::args().nth(1).expect("a directory to draw into");
+    if out.ends_with(".ico") {
+        std::fs::write(out, ico(&[16, 20, 24, 32, 40, 48, 64, 256])).expect("write the icon");
+        return;
+    }
     std::fs::create_dir_all(&out).expect("make the directory");
     for points in [16u32, 32, 128, 256, 512] {
         for scale in [1, 2] {
             let pixels = points * scale;
             let mark = if scale == 2 { "@2x" } else { "" };
             let path = format!("{out}/icon_{points}x{points}{mark}.png");
-            let icon = draw(pixels);
+            let icon = draw(pixels, 1.);
             image::save_buffer(path, &icon, pixels, pixels, image::ColorType::Rgba8)
                 .expect("write the picture");
         }
     }
 }
 
-fn draw(pixels: u32) -> Vec<u8> {
+/// One file of all the sizes, each as a PNG.
+fn ico(sizes: &[u32]) -> Vec<u8> {
+    let pictures: Vec<Vec<u8>> = sizes
+        .iter()
+        .map(|&pixels| {
+            let mut png = std::io::Cursor::new(Vec::new());
+            image::RgbaImage::from_raw(pixels, pixels, draw(pixels, FILLED))
+                .expect("a picture of that size")
+                .write_to(&mut png, image::ImageFormat::Png)
+                .expect("write to memory");
+            png.into_inner()
+        })
+        .collect();
+    let mut out = [0u16, 1, sizes.len() as u16].map(u16::to_le_bytes).concat();
+    let mut at = 6 + 16 * sizes.len();
+    for (&pixels, picture) in sizes.iter().zip(&pictures) {
+        // 256 is written as 0.
+        out.extend([pixels as u8, pixels as u8, 0, 0, 1, 0, 32, 0]);
+        out.extend((picture.len() as u32).to_le_bytes());
+        out.extend((at as u32).to_le_bytes());
+        at += picture.len();
+    }
+    out.extend(pictures.concat());
+    out
+}
+
+/// `zoom` is how much bigger than on a Mac everything is.
+fn draw(pixels: u32, zoom: f32) -> Vec<u8> {
     let art = art(pixels);
     // Drawn finer than it is needed, and then averaged.
     let finer = if pixels <= 64 {
@@ -103,7 +139,7 @@ fn draw(pixels: u32) -> Vec<u8> {
         2
     };
     let side = (pixels * finer) as usize;
-    let unit = side as f32 / SIDE;
+    let unit = side as f32 / SIDE * zoom;
     let look = look();
     let leaf = Leaf::new(look, RADIUS, art.pad.2 * unit / RADIUS, Mood::Day);
     let mut leaf_pixels = Vec::new();
@@ -112,8 +148,8 @@ fn draw(pixels: u32) -> Vec<u8> {
 
     let fine: Vec<[f32; 4]> = (0..side * side)
         .map(|at| {
-            let x = ((at % side) as f32 + 0.5) / unit;
-            let y = ((at / side) as f32 + 0.5) / unit;
+            let x = ((at % side) as f32 + 0.5 - side as f32 / 2.) / unit + SIDE / 2.;
+            let y = ((at / side) as f32 + 0.5 - side as f32 / 2.) / unit + SIDE / 2.;
             let on_leaf = |x: f32, y: f32| {
                 let middle = leaf.side() as f32 / 2.;
                 let column = (x - art.pad.0) * unit + middle;

@@ -101,6 +101,9 @@ fn wav(drop: Drop) -> Vec<u8> {
 pub struct Sounds {
     #[cfg(target_os = "macos")]
     ready: Vec<(Drop, objc2::rc::Retained<objc2::runtime::AnyObject>)>,
+    /// They are never freed, because the system still reads one while it plays.
+    #[cfg(windows)]
+    ready: Vec<(Drop, &'static [u8])>,
 }
 
 impl Sounds {
@@ -138,7 +141,27 @@ impl Sounds {
         }
     }
 
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(windows)]
+    pub fn play(&mut self, drop: Drop) {
+        use windows_sys::Win32::Media::Audio::{PlaySoundW, SND_ASYNC, SND_MEMORY, SND_NODEFAULT};
+
+        let ready = self.ready.iter().find(|(ready, _)| *ready == drop);
+        let sound = ready.map(|(_, sound)| *sound).unwrap_or_else(|| {
+            let sound: &'static [u8] = Vec::leak(wav(drop));
+            self.ready.push((drop, sound));
+            sound
+        });
+        // SAFETY: with `SND_MEMORY` the name is a WAV file in memory, and this one stays for ever.
+        unsafe {
+            PlaySoundW(
+                sound.as_ptr().cast(),
+                std::ptr::null_mut(),
+                SND_MEMORY | SND_ASYNC | SND_NODEFAULT,
+            );
+        }
+    }
+
+    #[cfg(not(any(target_os = "macos", windows)))]
     pub fn play(&mut self, _: Drop) {}
 }
 
