@@ -290,10 +290,6 @@ impl Receiving {
         matches!(lock(&self.stand).phase, Phase::Over(_))
     }
 
-    pub fn is_placing(&self) -> bool {
-        lock(&self.stand).phase == Phase::Placing
-    }
-
     /// Over, and nobody has to hear of it any more.
     pub fn is_quiet(&self) -> bool {
         self.over_since().is_some()

@@ -43,7 +43,8 @@ const OWN: Duration = Duration::from_secs(1);
 const NETWORK: Duration = Duration::from_secs(4);
 /// How long leaving waits for last words to be heard.
 const LAST_WORDS: Duration = Duration::from_millis(1500);
-/// And for files that are just getting their names.
+/// And for files that are just getting their names, or being cleared away. A disk with much still to
+/// write can take a while for that.
 const LAST_FILES: Duration = Duration::from_secs(20);
 
 pub struct Pond {
@@ -76,6 +77,8 @@ pub struct State {
     pub peers: Peers,
     sendings: HashMap<TransferId, Arc<Sending>>,
     receivings: HashMap<TransferId, Arc<Receiving>>,
+    /// Transfers with files that have no name yet, or are still to be cleared away.
+    unfinished: HashSet<TransferId>,
     discovery: Option<Discovery>,
     trouble: Trouble,
 }
@@ -128,6 +131,7 @@ pub fn start(config: Config, tuning: Tuning) -> io::Result<Link> {
                 peers,
                 sendings: HashMap::new(),
                 receivings: HashMap::new(),
+                unfinished: HashSet::new(),
                 discovery: None,
                 trouble: Trouble::Fine,
             }),
@@ -325,11 +329,15 @@ impl Pond {
     }
 
     pub fn note_unfinished(&self, id: TransferId, staging: &Path) {
-        lock(&self.state).home.note_unfinished(id, staging);
+        let state = &mut *lock(&self.state);
+        state.unfinished.insert(id);
+        state.home.note_unfinished(id, staging);
     }
 
     pub fn finished(&self, id: TransferId) {
-        lock(&self.state).home.finished(id);
+        let state = &mut *lock(&self.state);
+        state.unfinished.remove(&id);
+        state.home.finished(id);
     }
 
     fn answer_calls(self: &Arc<Self>, listener: &TcpListener) {
@@ -637,9 +645,10 @@ impl Pond {
         }
         let started = Instant::now();
         loop {
-            let is_placing = receivings.iter().any(|receiving| receiving.is_placing());
-            let patience = if is_placing { LAST_FILES } else { LAST_WORDS };
-            let is_quiet = sendings.iter().all(|sending| sending.is_quiet())
+            let has_files = !lock(&self.state).unfinished.is_empty();
+            let patience = if has_files { LAST_FILES } else { LAST_WORDS };
+            let is_quiet = !has_files
+                && sendings.iter().all(|sending| sending.is_quiet())
                 && receivings.iter().all(|receiving| receiving.is_quiet());
             if is_quiet || started.elapsed() > patience {
                 break;
