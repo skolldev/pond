@@ -687,10 +687,7 @@ fn pad_words(pad: &Pad, words: PadWords, radius: f32, theme: &Theme, window: &Wi
         room = 2. * (goal * goal - line * line).max(0.).sqrt() - less;
     }
     // No word is broken that the leaf has room for somewhere.
-    let longest = words
-        .name
-        .split(' ')
-        .map(|word| width_of(word, name_size, window));
+    let longest = unbroken(&words.name).map(|word| width_of(word, name_size, window));
     let longest = longest.fold(0., f32::max) + 1.;
     if longest <= goal * 2. - 10. {
         room = room.max(longest);
@@ -758,6 +755,11 @@ fn pad_words(pad: &Pad, words: PadWords, radius: f32, theme: &Theme, window: &Wi
                     )
                 }),
         )
+}
+
+/// The parts of a name that a line can end after, as in `DESKTOP-4KQ7`.
+fn unbroken(name: &str) -> impl Iterator<Item = &str> {
+    name.split_inclusive([' ', '-']).map(str::trim_end)
 }
 
 /// How wide the name of a device is in one line.
@@ -939,4 +941,16 @@ pub fn at_key<const N: usize>(id: [u8; N]) -> usize {
     let mut first = [0; 8];
     first.copy_from_slice(&id[..8]);
     u64::from_le_bytes(first) as usize
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_name_is_only_broken_where_a_line_can_end() {
+        let parts = |name| super::unbroken(name).collect::<Vec<_>>();
+        // Seen red: `conferenc`, and `e-` on the next line, on a leaf with room for the word.
+        assert_eq!(parts("conference-room-3"), ["conference-", "room-", "3"]);
+        assert_eq!(parts("DESKTOP-4KQ7"), ["DESKTOP-", "4KQ7"]);
+        assert_eq!(parts("Mira’s MacBook"), ["Mira’s", "MacBook"]);
+    }
 }

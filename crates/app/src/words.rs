@@ -209,7 +209,12 @@ pub fn ended(outcome: &Outcome, direction: Direction, name: &str) -> Option<(Str
         ),
         Failure::CantRead { name: file } if sending => (
             format!("{} can’t be read", shorten(file, 34)),
-            "Check that it is still there and that you may open it.".into(),
+            // Windows lets a program keep a file to itself, and that is the most likely reason.
+            if cfg!(windows) {
+                "Check that it is still there, and close whatever has it open.".into()
+            } else {
+                "Check that it is still there and that you may open it.".into()
+            },
         ),
         Failure::CantRead { .. } => (
             format!("{who} couldn’t read a file"),
@@ -472,6 +477,12 @@ mod tests {
             None
         );
         assert!(ended(&Outcome::Declined, Direction::Sending, "Mira").is_some());
+        let held = Outcome::Failed(Failure::CantRead {
+            name: "report.docx".into(),
+        });
+        let (title, advice) = ended(&held, Direction::Sending, "Mira").unwrap();
+        assert_eq!(title, "report.docx can’t be read");
+        assert_eq!(advice.contains("has it open"), cfg!(windows));
         let by_us = Outcome::Cancelled { by_us: true };
         assert_eq!(ended(&by_us, Direction::Sending, "Mira"), None);
     }

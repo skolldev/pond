@@ -289,6 +289,31 @@ fn a_file_dropped_right_after_a_key_press_is_sent(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn no_sheet_reaches_into_the_title_bar_of_the_smallest_window(cx: &mut TestAppContext) {
+    let mut bench = Bench::new(7, cx);
+    bench.cx.simulate_resize(size(px(520.), px(440.)));
+    // With all that it can tell: an address, and somebody who is trusted.
+    let mut me = bench.see(|view| view.pond.me.clone()).unwrap();
+    me.addresses = vec!["192.168.1.24:47800".parse().unwrap()];
+    bench.say(Event::Me(me));
+    bench.say(Event::Peer(Peer {
+        id: id(1),
+        name: "Peer 1".into(),
+        kind: DeviceKind::Desktop,
+        known: true,
+        always_accept: true,
+    }));
+    bench
+        .view
+        .update(bench.cx, |view, cx| view.toggle_settings(cx));
+    bench.wait(600);
+    let card = bench.cx.debug_bounds("card").unwrap();
+    // Seen red: a sheet that is higher than its room, half over the button that minimizes.
+    assert!(card.top() >= px(40.), "{card:?}");
+    assert!(card.bottom() <= px(440.), "{card:?}");
+}
+
+#[gpui::test]
 fn who_gets_a_held_file_is_right_also_when_the_pads_make_room(cx: &mut TestAppContext) {
     let mut bench = Bench::new(1, cx);
     let position = point(px(30.), px(590.));

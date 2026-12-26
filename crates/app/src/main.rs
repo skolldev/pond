@@ -259,6 +259,12 @@ fn open(
         ..Default::default()
     };
     cx.open_window(options, move |window: &mut Window, cx| {
+        // Windows makes it on the main screen, and changes its size on the way to one of another
+        // scale.
+        #[cfg(windows)]
+        if window.bounds().size != bounds.size {
+            window.resize(bounds.size);
+        }
         view.update(cx, |view, cx| view.opened(window, cx));
         let closing = view.clone();
         window.on_window_should_close(cx, move |window, cx| {

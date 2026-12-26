@@ -225,10 +225,13 @@ impl PondView {
             .h(px(h - top - bottom))
             .flex()
             .flex_col()
-            .justify_center()
             .child(
                 div()
                     .id("card")
+                    // In the middle. If it is higher than its room it goes on below, and never up
+                    // into the title bar.
+                    .my_auto()
+                    .flex_none()
                     .debug_selector(|| "card".into())
                     .relative()
                     .opacity(open.clamp(0., 1.))
