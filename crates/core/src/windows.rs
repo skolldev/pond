@@ -21,6 +21,7 @@ use windows::core::BSTR;
 use windows_sys::Win32::Foundation::{
     ERROR_ACCESS_DENIED, ERROR_LOCK_VIOLATION, ERROR_SHARING_VIOLATION,
 };
+use windows_sys::Win32::Networking::WinSock::{SO_EXCLUSIVEADDRUSE, SOL_SOCKET, setsockopt};
 use windows_sys::Win32::Storage::FileSystem::{
     BY_HANDLE_FILE_INFORMATION, FILE_ATTRIBUTE_HIDDEN, FILE_FLAG_BACKUP_SEMANTICS,
     FILE_READ_ATTRIBUTES, FILE_WRITE_ATTRIBUTES, GetDiskFreeSpaceExW, GetFileInformationByHandle,
@@ -143,6 +144,27 @@ fn is_held(error: &io::Error) -> bool {
     ];
     let code = error.raw_os_error().map(|code| code as u32);
     code.is_some_and(|code| held.contains(&code))
+}
+
+/// Keeps every other program off the port that `socket` is going to have. Without this, one that
+/// listens for IPv4 can have the port of another that listens for both, and gets its calls.
+pub fn share_with_nobody(socket: &socket2::Socket) -> io::Result<()> {
+    let yes = 1_i32;
+    // SAFETY: the socket is open, and `yes` is as long as it is said to be.
+    let result = unsafe {
+        setsockopt(
+            socket.as_raw_socket() as _,
+            SOL_SOCKET,
+            SO_EXCLUSIVEADDRUSE,
+            (&raw const yes).cast(),
+            size_of_val(&yes) as i32,
+        )
+    };
+    if result == 0 {
+        Ok(())
+    } else {
+        Err(io::Error::last_os_error())
+    }
 }
 
 /// Wakes every thread that reads from or writes to a connection which was shut down. Windows only

@@ -193,10 +193,20 @@ fn bind(ip: IpAddr, port: u16) -> io::Result<TcpListener> {
     if address.is_ipv6() {
         socket.set_only_v6(false)?;
     }
-    // So that a restart gets the same port. On Windows it would share the port with others.
+    // So that a restart gets the same port. Windows gives it to a restart anyway, but would also
+    // share it with others.
     #[cfg(unix)]
     socket.set_reuse_address(true)?;
-    socket.bind(&address.into())?;
+    #[cfg(windows)]
+    crate::on_windows::share_with_nobody(&socket)?;
+    socket.bind(&address.into()).map_err(|error| {
+        // So Windows says that somebody else has the port for one of the two protocols.
+        if cfg!(windows) && error.kind() == io::ErrorKind::PermissionDenied {
+            io::ErrorKind::AddrInUse.into()
+        } else {
+            error
+        }
+    })?;
     socket.listen(128)?;
     Ok(socket.into())
 }
@@ -688,5 +698,29 @@ impl Caller {
 impl Drop for Caller {
     fn drop(&mut self) {
         lock(&self.pond.callers).retain(|(number, _)| *number != self.number);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Seen red on Windows: both had it, and calls to one Pond came to the other. So the one that
+    /// was to end never woke its own door, and stayed for ever.
+    #[test]
+    fn two_ponds_on_one_computer_never_have_the_same_port() {
+        let ways = [Ipv6Addr::UNSPECIFIED.into(), Ipv4Addr::UNSPECIFIED.into()];
+        for first in ways {
+            for second in ways {
+                let Ok(one) = bind(first, 0) else { continue };
+                let port = one.local_addr().unwrap().port();
+                let error = bind(second, port).expect_err("it is taken");
+                assert_eq!(
+                    error.kind(),
+                    io::ErrorKind::AddrInUse,
+                    "{first}, then {second}"
+                );
+            }
+        }
     }
 }
