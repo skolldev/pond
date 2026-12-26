@@ -3950,7 +3950,7 @@ dependencies = [
 
 [[package]]
 name = "pond-app"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-channel",
  "embed-resource",
@@ -3969,7 +3969,7 @@ dependencies = [
 
 [[package]]
 name = "pond-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-channel",
  "blake3",
@@ -3989,7 +3989,7 @@ dependencies = [
 
 [[package]]
 name = "pond-water"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "image",
 ]
